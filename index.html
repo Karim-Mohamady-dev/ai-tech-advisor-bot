@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Tech Advisor — معاينة بوت تيليجرام</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, "Segoe UI", Tahoma, sans-serif; background: #dfe7ee; color: #1c2333; min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 24px 16px; }
+  h1 { font-size: 22px; margin-bottom: 6px; }
+  p.sub { color: #4d5a6a; font-size: 14px; margin-bottom: 16px; text-align: center; max-width: 480px; line-height: 1.7; }
+  .phone { width: 100%; max-width: 420px; background: #0e1621; border-radius: 22px; overflow: hidden; box-shadow: 0 10px 32px rgba(10,20,40,.35); display: flex; flex-direction: column; }
+  .tg-head { background: #17212b; color: #fff; padding: 10px 14px; display: flex; align-items: center; gap: 10px; }
+  .avatar { width: 38px; height: 38px; border-radius: 50%; background: #2aabee; display: flex; align-items: center; justify-content: center; font-size: 19px; flex: none; }
+  .tg-head .name { font-size: 15px; font-weight: 700; line-height: 1.3; }
+  .tg-head .status { font-size: 11px; color: #7f91a4; }
+  .tg-head .mode { margin-inline-start: auto; font-size: 11px; background: rgba(255,255,255,.14); padding: 3px 8px; border-radius: 999px; }
+  #log { height: 430px; overflow-y: auto; padding: 14px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .msg { max-width: 84%; padding: 8px 11px; border-radius: 14px; font-size: 14px; line-height: 1.75; white-space: pre-wrap; color: #fff; }
+  .msg.bot { background: #182533; align-self: flex-start; border-bottom-right-radius: 4px; }
+  .msg.user { background: #2b5278; align-self: flex-end; border-bottom-left-radius: 4px; }
+  .msg a { color: #7fc7f5; }
+  .quick { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px; background: #17212b; }
+  .quick button { border: 1px solid #2b3a4a; background: #1f2c3a; color: #dbe7f3; border-radius: 999px; padding: 6px 12px; font-size: 12px; cursor: pointer; font-family: inherit; }
+  .row { display: flex; gap: 8px; padding: 10px 12px; background: #17212b; }
+  .row input { flex: 1; border: 0; border-radius: 999px; background: #1f2c3a; color: #fff; padding: 11px 16px; font-size: 14px; outline: none; font-family: inherit; }
+  .row input::placeholder { color: #7f91a4; }
+  .row button { border: 0; background: #2aabee; color: #fff; width: 44px; height: 44px; border-radius: 50%; cursor: pointer; font-size: 17px; flex: none; }
+  .note { max-width: 480px; font-size: 12px; color: #5a6a7a; margin-top: 12px; line-height: 1.8; text-align: center; }
+</style>
+</head>
+<body>
+  <h1>🤖 AI Tech Advisor</h1>
+  <p class="sub">دي معاينة بوت التيليجرام — شات زي ما العميل هيشوفه بالظبط. دوسي /start واسألي عن أي جهاز، أو جرّبي حفظ جهاز وعرض المحفوظة.</p>
+
+  <div class="phone">
+    <div class="tg-head">
+      <div class="avatar">💻</div>
+      <div>
+        <div class="name">AI Tech Advisor</div>
+        <div class="status">bot</div>
+      </div>
+      <span class="mode">وضع تجريبي</span>
+    </div>
+    <div id="log"></div>
+    <div class="quick" id="quick"></div>
+    <div class="row">
+      <input id="inp" type="text" placeholder="اكتب سؤالك هنا…" autocomplete="off">
+      <button onclick="send()" aria-label="إرسال">➤</button>
+    </div>
+  </div>
+
+  <p class="note">المعاينة شغالة تجريبياً بالكامل جوه الصفحة — الردود جاهزة والأجهزة المحفوظة بتتخزن في متصفحك بس. البوت الحقيقي على تيليجرام محتاج توكن BotFather ومفتاح الذكاء الاصطناعي في إعدادات Vercel (الخطوات في README).</p>
+
+<script>
+// معاينة تجريبية لبوت AI Tech Advisor — نفس منطق الدليل:
+// /start ترحيب ثابت، غير النصي رد ثابت، السؤال النصي رد ذكي،
+// حفظ الجهاز بطلب صريح، وعرض المحفوظة لنفس المحادثة بس.
+const GREETING = "أهلاً بيك في AI Tech Advisor 👋\nأنا مساعد ذكي بساعدك تختار لابتوب أو موبايل أو جهاز إلكتروني مناسب لاستخدامك.\n💻 أقدر أشرح المواصفات وأقارن بين الأجهزة\n🎯 أساعدك تختار حسب الميزانية والاستخدام\n💾 أقدر أحفظ الجهاز اللي يعجبك في المفضلة\n📋 وتقدر تطلب الأجهزة المحفوظة بعدين\nمثال: «رشحلي لابتوب مناسب للدراسة في حدود ميزانية معينة»\nملحوظة: الأسعار الحالية والتوفر محتاجين تحقق من مصدر محدث.";
+const NON_TEXT = "وصلتني رسالتك 📩\nالمساعد بيستقبل الأسئلة المكتوبة بس حالياً. اكتب سؤالك كنص ✍️\nمثال: «إيه الفرق بين رام 8GB و16GB؟»";
+
+// محاكاة عزل المستخدمين: كل محادثة ليها ChatID، والمحفوظة بتتخزن بيه.
+const CHAT_ID = "preview-chat-1";
+const STORE_KEY = "ai-tech-advisor-saved-" + CHAT_ID;
+let lastDevice = null;      // آخر جهاز اتذكر في المحادثة
+let awaitingDevice = false; // البوت مستني اسم الجهاز عشان يحفظه
+
+function loadSaved() {
+  try { return JSON.parse(localStorage.getItem(STORE_KEY) || "[]"); } catch (e) { return []; }
+}
+function storeSaved(list) {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(list)); } catch (e) {}
+}
+function guessCategory(name) {
+  if (/لابتوب|نوت ?بوك|laptop|notebook|ماك ?بوك|macbook/i.test(name)) return "Laptop";
+  if (/موبايل|تليفون|هاتف|ايفون|آيفون|iphone|سامسونج|samsung|شاومي|xiaomi|ريدمي|redmi|اوبو|oppo|ريلمي|realme|فيفو|vivo|هونر|honor/i.test(name)) return "Smartphone";
+  return "Other";
+}
+function guessBrand(name) {
+  const brands = ["Apple","Samsung","Xiaomi","Redmi","Oppo","Realme","Vivo","Honor","Lenovo","HP","Dell","Asus","Acer","MSI","Huawei"];
+  for (const b of brands) if (name.toLowerCase().includes(b.toLowerCase())) return b;
+  if (/ايفون|آيفون|ماك ?بوك/.test(name)) return "Apple";
+  if (/سامسونج/.test(name)) return "Samsung";
+  if (/شاومي|ريدمي/.test(name)) return "Xiaomi";
+  return "—";
+}
+function saveDevice(name, reason) {
+  const list = loadSaved();
+  list.push({
+    ChatID: CHAT_ID,
+    DeviceName: name,
+    Brand: guessBrand(name),
+    Category: guessCategory(name),
+    Reason: reason || "اختيار المستخدم",
+    SavedAt: new Date().toISOString()
+  });
+  storeSaved(list);
+  return list.length;
+}
+
+// ردود تجريبية — بتشتغل بس في المعاينة. مش من الموديل.
+function demoReply(text) {
+  if (awaitingDevice) {
+    awaitingDevice = false;
+    const name = text.trim().slice(0, 60);
+    lastDevice = name;
+    const n = saveDevice(name, "طلب صريح من المستخدم");
+    return "تم حفظ «" + name + "» في المفضلة ✅\nعندك دلوقتي " + n + " جهاز محفوظ. اكتب «وريني المحفوظة» في أي وقت عشان تشوفهم.";
+  }
+  if (/^\/start/.test(text) || /ابدأ|البداية/.test(text)) return GREETING;
+  if (/وريني المحفوظة|المحفوظة|المفضلة|الأجهزة المحفوظة/.test(text)) {
+    const list = loadSaved();
+    if (!list.length) return "معندكش أجهزة محفوظة لحد دلوقتي 📋\nلما يعجبك جهاز اكتب «احفظ الجهاز ده» وأنا أحفظهولك هنا.";
+    return "أجهزتك المحفوظة 📋\n" + list.map((d, i) =>
+      (i + 1) + ") " + d.DeviceName + " — " + d.Brand + " (" + d.Category + ")"
+    ).join("\n");
+  }
+  if (/احفظ|حفظ الجهاز|خزّن|خزن/.test(text)) {
+    if (lastDevice) {
+      const name = lastDevice;
+      lastDevice = null;
+      const n = saveDevice(name, "ترشيح من المحادثة");
+      return "تم حفظ «" + name + "» في المفضلة ✅\nعندك دلوقتي " + n + " جهاز محفوظ. اكتب «وريني المحفوظة» عشان تشوفهم.";
+    }
+    awaitingDevice = true;
+    return "تمام 💾 أنهى جهاز بالظبط؟ اكتب اسم الجهاز وأنا أحفظهولك على طول.";
+  }
+  if (/رام|ram/i.test(text)) {
+    return "الرام هي ذاكرة التشغيل المؤقتة 🧠\n• 8GB: تكفي تصفح وبرامج خفيفة وشغل مكتبي.\n• 16GB: أريح بكتير مع تعدد المهام والبرمجة والمونتاج الخفيف، وبيعيش معاك سنين أطول.\nلو استخدامك دراسة وشغل عادي، 16GB اختيار أأمن للمستقبل.";
+  }
+  if (/ssd|hdd|هارد|تخزين/i.test(text)) {
+    return "الفرق كبير ⚡\n• SSD: سريع جداً في فتح الجهاز والبرامج، وده الاختيار الصح لأي جهاز حديث.\n• HDD: أرخص ومساحات كبيرة، بس بطيء — ينفع تخزين ملفات بس.\nنصيحتي: SSD للنظام والبرامج، ولو محتاج مساحة زيادة ضيف HDD للتخزين.";
+  }
+  if (/لابتوب.*دراس|دراس.*لابتوب|طالب|جامعة/.test(text)) {
+    lastDevice = "لابتوب دراسة — معالج i5/Ryzen 5، رام 16GB، SSD 512GB";
+    return "للدراسة ركّز على دول 🎓\n• معالج i5 أو Ryzen 5 (جيل حديث)\n• رام 16GB وSSD 512GB\n• شاشة 14 بوصة وبطارية تعيش يوم محاضرات\nالأسعار بتتغير، فاتأكد من السعر الحالي قبل الشراء. لو عجبك الترشيح اكتب «احفظ الجهاز ده» وأنا أحفظهولك.";
+  }
+  if (/موبايل|تليفون|هاتف/.test(text) && /رشح|اختار|أحسن|افضل|أفضل|ميزانية/.test(text)) {
+    lastDevice = "موبايل متوسط — شاشة 120Hz، رام 8GB، تخزين 256GB";
+    return "عشان أرشحلك صح قولي: ميزانيتك كام؟ واهتمامك أكتر كاميرا ولا ألعاب ولا بطارية؟ 📱\nعموماً في الفئة المتوسطة دور على: شاشة 120Hz، رام 8GB، تخزين 256GB، وبطارية 5000mAh. والأسعار محتاجة تحقق قبل الشراء.";
+  }
+  if (/سعر|بكام|كام/.test(text)) {
+    return "الأسعار بتتغير بسرعة ومقدرش أأكد سعر حالي من غير مصدر محدث 💰\nقولي اسم الجهاز وميزانيتك، وأنا أقولك المواصفات اللي تدور عليها وإيه البدائل المناسبة.";
+  }
+  if (/شكرا|متشكر|تسلم/.test(text)) {
+    return "العفو 🌷 لو احتجت مقارنة أو ترشيح تاني، أنا موجود.";
+  }
+  if (/سلام|اهلا|أهلا|هاي/.test(text)) return GREETING;
+  return "سؤال حلو 🙂 عشان أجاوبك بدقة: بتسأل عن لابتوب ولا موبايل؟ وميزانيتك واستخدامك إيه؟\nأقدر أشرح المواصفات، أقارن بين جهازين، أو أرشحلك الأنسب — ولو عجبك جهاز اكتب «احفظ الجهاز ده».";
+}
+
+const log = document.getElementById("log");
+function escapeHtml(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function linkify(text) {
+  return escapeHtml(text).replace(/(https?:\/\/[^\s<]+|wa\.me\/[^\s<]+)/g, (u) => {
+    const href = u.startsWith("http") ? u : "https://" + u;
+    return '<a href="' + href + '" target="_blank" rel="noopener">' + u + "</a>";
+  });
+}
+function add(text, who) {
+  const d = document.createElement("div");
+  d.className = "msg " + who;
+  if (who === "bot") d.innerHTML = linkify(text);
+  else d.textContent = text;
+  log.appendChild(d);
+  log.scrollTop = log.scrollHeight;
+}
+function botSay(text) {
+  const t = document.createElement("div");
+  t.className = "msg bot"; t.textContent = "…";
+  log.appendChild(t); log.scrollTop = log.scrollHeight;
+  setTimeout(() => { t.remove(); add(text, "bot"); }, 450);
+}
+function sendText(text) {
+  add(text, "user");
+  botSay(demoReply(text));
+}
+function send() {
+  const inp = document.getElementById("inp");
+  const text = inp.value.trim();
+  if (!text) return;
+  inp.value = "";
+  sendText(text);
+}
+function sendPhoto() {
+  add("📷 صورة", "user");
+  botSay(NON_TEXT);
+}
+
+const QUICK = [
+  { label: "/start", fn: () => sendText("/start") },
+  { label: "📷 إرسال صورة", fn: sendPhoto },
+  { label: "إيه الفرق بين رام 8 و16؟", fn: () => sendText("إيه الفرق بين رام 8 و16؟") },
+  { label: "رشحلي لابتوب للدراسة", fn: () => sendText("رشحلي لابتوب للدراسة") },
+  { label: "احفظ الجهاز ده", fn: () => sendText("احفظ الجهاز ده") },
+  { label: "وريني المحفوظة", fn: () => sendText("وريني المحفوظة") }
+];
+QUICK.forEach(q => {
+  const b = document.createElement("button");
+  b.textContent = q.label;
+  b.onclick = q.fn;
+  document.getElementById("quick").appendChild(b);
+});
+document.getElementById("inp").addEventListener("keydown", e => { if (e.key === "Enter") send(); });
+add(GREETING, "bot");
+</script>
+</body>
+</html>
