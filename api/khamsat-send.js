@@ -3,29 +3,32 @@
 //
 // الأسرار من متغيرات البيئة في Vercel فقط — ممنوع كتابتها في الكود:
 //   KHAMSAT_BOT_TOKEN    توكن بوت خمسات من BotFather
-//   KHAMSAT_SEND_SECRET  كلمة سر مشتركة بين البوت المحلي والخدمة دي
+//   khamsaat_requests_bot اسم بديل مقبول لنفس التوكن (الاسم اللي اتحفظ فعليًا)
+//   KHAMSAT_SEND_SECRET  كلمة سر مشتركة (اختيارية: لو اتضافت لاحقًا،
+//                        الـ POST هيتطلب هيدر x-send-secret مطابق ويتقفل على غيره)
 // ملحوظة: الأسماء مختلفة عن TELEGRAM_BOT_TOKEN بتاع بوت AI Tech Advisor
 // عشان ميحصلش تعارض بين البوتين في نفس المشروع.
 //
 // GET  → { ok: true, configured: boolean } من غير كشف أي قيم
-// POST { text } + هيدر x-send-secret → نشر في القناة وإرجاع message_id
+// POST { text } → نشر في القناة وإرجاع message_id
+//                 (+ هيدر x-send-secret لو KHAMSAT_SEND_SECRET متظبطة)
 
 const CHANNEL = "@khamsaaty";
 
 export default async function handler(req, res) {
-  const token = process.env.KHAMSAT_BOT_TOKEN;
+  const token = process.env.KHAMSAT_BOT_TOKEN || process.env.khamsaat_requests_bot;
   const secret = process.env.KHAMSAT_SEND_SECRET;
 
   if (req.method === "GET") {
-    return res.status(200).json({ ok: true, configured: Boolean(token && secret) });
+    return res.status(200).json({ ok: true, configured: Boolean(token) });
   }
   if (req.method !== "POST") {
     return res.status(405).json({ ok: false, error: "method_not_allowed" });
   }
-  if (!token || !secret) {
+  if (!token) {
     return res.status(503).json({ ok: false, error: "not_configured" });
   }
-  if (req.headers["x-send-secret"] !== secret) {
+  if (secret && req.headers["x-send-secret"] !== secret) {
     return res.status(401).json({ ok: false, error: "unauthorized" });
   }
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
